@@ -1,0 +1,10 @@
+folktables
+pandas
+pyarrow
+numpy
+scikit-learn
+torch
+ppi-python
+matplotlib
+jupyter
+pytest
