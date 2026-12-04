@@ -8,3 +8,4 @@ ppi-python
 matplotlib
 jupyter
 pytest
+xgboost
