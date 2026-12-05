@@ -9,7 +9,7 @@ from sklearn.linear_model import LinearRegression
 import numpy as np
 import pandas as pd
 
-from robust_optimizer import MinMaxOptimizer_l2
+from src.robust_optimizer import MinMaxOptimizer_l2
  
 
 Z = 1.645  # 90% dvostranog intrvala normalne raspodele
@@ -119,9 +119,13 @@ def design_variance(e, pi):
 def choose_r(u_hat, n, c):
     u = _prep_u(u_hat)
     N = len(u)
-    pi_active = _cap_and_scale(u, n)         
-    opt = MinMaxOptimizer_l2(u, pi_active, n, N, c * np.sqrt(N))
-    r = opt.optimize()
+    pi_active = _cap_and_scale(u, n)
+
+    opt = MinMaxOptimizer_l2(
+        u, pi_active, n, N, c * np.sqrt(N)
+    )
+
+    _, r = opt.optimize()
     return r
 
 
