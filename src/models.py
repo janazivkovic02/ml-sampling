@@ -14,6 +14,7 @@ Pokretanje iz korena repozitorijuma:
 import copy
 import pickle
 from pathlib import Path
+import sys
 
 import numpy as np
 import pandas as pd
@@ -29,12 +30,14 @@ from sklearn import preprocessing
 from torch.optim import Adam
 from torch.utils.data import TensorDataset, DataLoader
 
-from src.data import load_year, TARGET
+from src.data import DATA_DIR, load_year, TARGET
 
 ROOT = Path(__file__).resolve().parent.parent
 MODELS_DIR = ROOT / "models"
 RESULTS_DIR = ROOT / "results"
 
+
+MODEL_NAMES = ["linear", "rf", "boosting", "mlp"]
 SEED = 7
 N_FOLDS = 5
 
@@ -239,6 +242,82 @@ def train_all(df2018, max_rows=None):
     return scores
 
 
+def fit_uncertainty(df2018, name):
+    split = dict(np.load(MODELS_DIR / "split_2018.npz"))
+    with open(MODELS_DIR / "columns.pickle", "rb") as f:
+        columns = pickle.load(f)
+
+    u_df = df2018.iloc[split["u"]]
+    X = feature_matrix(u_df, columns)
+    errors = np.abs(u_df[TARGET].to_numpy() - predict(name, u_df))
+    print(f"\nû za {name}: {X.shape[0]} redova; prosečna |Y - f(X)| = {errors.mean():,.0f}")
+
+    model = xgboost.XGBRegressor(objective="reg:squarederror", learning_rate=0.1, n_jobs=-1, random_state=SEED)
+    params = {"max_depth": [3, 5, 7], "n_estimators": [200, 500]}
+    kf = model_selection.KFold(n_splits=N_FOLDS, shuffle=True, random_state=SEED)
+    grid = model_selection.GridSearchCV(model, param_grid=params, scoring="neg_mean_squared_error", cv=kf)
+    grid.fit(X, errors)
+    mse = -grid.best_score_
+    print(f"  CV RMSE = {np.sqrt(mse):,.0f}, R2 = {1 - mse / errors.var():.3f}, {grid.best_params_}")
+
+    with open(MODELS_DIR / f"u_hat_{name}.pickle", "wb") as f:
+        pickle.dump(grid.best_estimator_, f)
+
+    # provera na delu 'cal'
+    cal_df = df2018.iloc[split["cal"]]
+    cal_errors = np.abs(cal_df[TARGET].to_numpy() - predict(name, cal_df))
+    u_hat = predict(f"u_hat_{name}", cal_df)
+    cal_r2 = metrics.r2_score(cal_errors, u_hat)
+    corr = np.corrcoef(u_hat, cal_errors)[0, 1]
+    print(f"  cal: R2 = {cal_r2:.3f}, korelacija = {corr:.3f}, udeo û < 0: {(u_hat < 0).mean():.2%}")
+
+    # da li veće û zaista znači veću grešku: prosečna greška po decilima û
+    deciles = pd.qcut(u_hat, 10, labels=False)
+    decile_means = pd.Series(cal_errors).groupby(deciles).mean()
+    print("  prosečna |Y - f(X)| po decilima û:", " ".join(f"{m:,.0f}" for m in decile_means))
+
+    row = {"model": name, "best_params": grid.best_params_, "cv_r2": 1 - mse / errors.var(),
+           "cal_r2": cal_r2, "cal_corr": corr, "share_negative": (u_hat < 0).mean()}
+    for d, m in enumerate(decile_means, start=1):
+        row[f"decile_{d}"] = m
+    return row
+
+
+def fit_all_uncertainty(df2018):
+    rows = [fit_uncertainty(df2018, name) for name in MODEL_NAMES]
+    scores = pd.DataFrame(rows)
+    scores.to_csv(RESULTS_DIR / "u_hat_scores.csv", index=False)
+    return scores
+
+
+def predict_2019():
+    pop = load_year(2019)
+    y = pop[TARGET].to_numpy()
+
+    predictions = pd.DataFrame(index=pop.index)
+    rows = []
+    for name in MODEL_NAMES:
+        predictions[name] = predict(name, pop)
+        predictions[f"u_hat_{name}"] = predict(f"u_hat_{name}", pop)
+
+        residuals = y - predictions[name].to_numpy()
+        rows.append({
+            "model": name,
+            "r2_2019": metrics.r2_score(y, predictions[name]),
+            "rmse_2019": np.sqrt(np.mean(residuals ** 2)),
+            "mean_residual_2019": residuals.mean(),   # pomeranje 2018 -> 2019; ML-assisted ocena ga ispravlja
+        })
+        print(f"{name}: 2019 R2 = {rows[-1]['r2_2019']:.3f}, RMSE = {rows[-1]['rmse_2019']:,.0f}, "
+              f"prosečan rezidual = {rows[-1]['mean_residual_2019']:,.0f}")
+
+    predictions.to_parquet(DATA_DIR / "predictions_2019.parquet")
+
+    cv = pd.read_csv(RESULTS_DIR / "cv_scores.csv")[["model", "cv_rmse", "cv_r2"]]
+    scores = cv.merge(pd.DataFrame(rows), on="model", how="right")
+    scores.to_csv(RESULTS_DIR / "model_scores.csv", index=False)
+    return scores
+
+
 def predict(name, df):
     with open(MODELS_DIR / "columns.pickle", "rb") as f:
         columns = pickle.load(f)
@@ -258,4 +337,10 @@ def predict(name, df):
 
 
 if __name__ == "__main__":
-    train_all(load_year(2018))
+    command = sys.argv[1] if len(sys.argv) > 1 else "all"
+    if command in ("all", "u_hat"):
+        df2018 = load_year(2018)
+        if command == "all":
+            train_all(df2018)
+        fit_all_uncertainty(df2018)
+    predict_2019()
