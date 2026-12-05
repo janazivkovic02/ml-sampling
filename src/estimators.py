@@ -6,16 +6,8 @@
     i vraća procenu sa donjom i gornjom granicom 90% interval
 """
 from sklearn.linear_model import LinearRegression
-from sklearn import ensemble
-from sklearn import model_selection
-from sklearn import preprocessing
-
 import numpy as np
 import pandas as pd
-import xgboost
-import torch
-import torch.nn as nn
-from torch.utils.data import TensorDataset, DataLoader
 
 from robust_optimizer import MinMaxOptimizer_l2
  
@@ -45,12 +37,10 @@ def greg(X, y, xi, pi):
     N = len(y)
     n_lab = lab.sum()
 
-    # linearna regresija na uzorku, predviđanje za celu populaciju
     model = LinearRegression().fit(X[lab], y[lab])
     fit = model.predict(X)
     resid = y[lab] - fit[lab]
 
-    # prosek predviđanja preko svih + ponderisani prosek reziduala iz uzorka
     est = fit.mean() + (resid / pi[lab]).sum() / N
 
     se = resid.std(ddof=X.shape[1]) / np.sqrt(n_lab)
@@ -131,7 +121,7 @@ def choose_r(u_hat, n, c):
     N = len(u)
     pi_active = _cap_and_scale(u, n)         
     opt = MinMaxOptimizer_l2(u, pi_active, n, N, c * np.sqrt(N))
-    _, r = opt.optimize()
+    r = opt.optimize()
     return r
 
 
