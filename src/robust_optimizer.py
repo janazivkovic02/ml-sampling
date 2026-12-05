@@ -41,7 +41,8 @@ class MinMaxOptimizer_l2:
         terms = (self.e_hat[self.nonzero_mask]**2) / denominator[self.nonzero_mask]
         return (np.sum(terms)  + self.constraint_sum * np.sqrt(np.sum(1/denominator[self.nonzero_mask]**2))) / self.n_nonzero if self.n_nonzero > 0 else 0
     
-    def optimize(self, r_bounds: Tuple[float, float] = (0, 1), r_steps: int = 100) -> Tuple[float, float, np.ndarray]:
+    def  optimize(self, r_bounds: Tuple[float, float] = (0, 1),
+             r_steps: int = 100) -> Tuple[float, float]:
         """
         Solve the optimization problem
         
@@ -50,7 +51,7 @@ class MinMaxOptimizer_l2:
             r_steps: Number of steps for r grid search
             
         Returns:
-            Tuple of (optimal_value, optimal_r, optimal_delta)
+            Tuple of (optimal_value, optimal_r)
         """
         r_values = np.linspace(r_bounds[0], r_bounds[1], r_steps)
 
@@ -64,4 +65,7 @@ class MinMaxOptimizer_l2:
                 best_value = value
                 best_r = r
                 
-        return best_value, best_r
+        if best_r is None:
+            raise RuntimeError("Optimization failed to find an optimal r")
+                
+        return float(best_value), best_r
