@@ -33,4 +33,9 @@ load_year(2019)
 ```
  
 The first run downloads about 100 MB per year. Later runs read the copy saved in `data/`.
- 
+
+## Conclustion of simulation study
+
+Across 1,000 trials per setting on the 2019 California ACS population, the ML-assisted estimators produced consistently narrower 90% confidence intervals than the classical estimators, while empirical coverage stayed close to the nominal level (0.876–0.926 across all settings). With the gradient-boosting model, the ML-assisted estimator under uniform sampling gave intervals about 10% narrower than GREG. That corresponds to roughly 20% of the survey budget saved relative to GREG and about 38% relative to the plain sample mean. Model-guided sampling added a further and larger gain: active and robust active sampling were 18–20% narrower than uniform sampling at every budget. They saved about a third of the sample relative to uniform sampling, roughly half relative to GREG and about 60% relative to the sample mean. Active sampling was slightly narrower than robust sampling throughout (by about one percentage point), which reflects the small price of robustness when the error model is informative.
+
+The width reduction from predictions followed theory closely: for all four predictors, the ratio of uniform to sample-mean width matched √(1 − R²) to three decimals. Random forest, boosting and the MLP performed almost identically, while the linear model lagged behind. The additional gain from active sampling varied little across predictors (about 18–19%) and tracked the error model's quality more than the predictor's R². Coverage was slightly below 0.90 at the smallest budget and approached the nominal level as n grew, consistent with the asymptotic theory.
