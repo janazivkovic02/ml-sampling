@@ -21,21 +21,19 @@ ml-sampling/
 ├── README.md
 ├── requirements.txt
 ├── src/
-│   ├── data.py                 # load_year(2018 / 2019): download via folktables, filter, income in dollars
-│   ├── models.py               # train the 4 predictors f and one error model û per predictor on 2018;
-│   │                           #   predictions for 2019 -> data/predictions_2019.parquet
-│   ├── estimators.py           # sample mean, GREG, ML-assisted estimator; π for uniform / active / robust;
-│   │                           #   choice of τ, c, r
-│   ├── robust_optimizer.py     # MinMaxOptimizer_l2 from Li, Zrnic & Candès (2025)
-│   ├── simulate.py             # main simulation: 1000 trials × 5 n × 14 methods -> results/main.csv
-│   └── hurts.py                # "when ML hurts" experiments -> results/hurts.csv
-├── 01_data_analysis.ipynb      # data exploration (2018 vs 2019, income distribution)
-├── 02_results_of_modeling.ipynb    # predictor and û quality
-├── 03_results_of_simulation.ipynb  # all simulation tables and figures, incl. "when ML hurts"
-├── data/                       # gitignored: ACS files (downloaded on first run), predictions_2019.parquet
-├── models/                     # trained predictors and error models, 2018 split, feature columns
-├── results/                    # CSV outputs: scores, main.csv, summary.csv, budget_saved.csv, hurts.csv, ...
-└── figures/                    # PNG figures produced by the notebooks
+│   ├── data.py                 
+│   ├── models.py              
+│   ├── estimators.py           
+│   ├── robust_optimizer.py    
+│   ├── simulate.py            
+│   └── hurts.py               
+├── 01_data_analysis.ipynb     
+├── 02_results_of_modeling.ipynb    
+├── 03_results_of_simulation.ipynb
+├── data/                   
+├── models/                    
+├── results/                   
+└── figures/                 
 ```
 
 ## Setup
