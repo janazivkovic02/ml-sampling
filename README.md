@@ -62,3 +62,8 @@ Across 1,000 trials per setting on the 2019 California ACS population, the ML-as
 The width reduction from predictions followed theory closely: for all four predictors, the ratio of uniform to sample-mean width matched √(1 − R²) to three decimals. Random forest, boosting and the MLP performed almost identically, while the linear model lagged behind. The additional gain from active sampling varied little across predictors (about 18–19%) and tracked the error model's quality more than the predictor's R². Coverage was slightly below 0.90 at the smallest budget and approached the nominal level as n grew, consistent with the asymptotic theory.
 
 Three exploratory experiments with the boosting model (`src/hurts.py`, `figures/hurts.png`) show where the gains above can break down. First, training the model on the sampled units themselves and reusing them in the estimate destroyed validity: coverage fell to 0.10, 0.31 and 0.66 at n = 250, 1000 and 5000 (200 trials). Two-fold cross-fitting restored it to about 0.90. Second, with shuffled, useless predictions the intervals stayed valid but were wider than the plain sample mean, because the estimator uses λ = 1 and has no guard against a bad model. Third, when û was shuffled after τ and c had been tuned, active and robust sampling were both 20–30% wider than uniform sampling. Only a much larger robustness constant (c = 10) kept robust sampling at the uniform width, at the cost of almost all its gain when û is good.
+
+## Use of AI tools
+
+I used Claude (Anthropic) as a coding assistant during this project, mainly for debugging, and git/repository setup.
+The research question, statistical methodology, choice of models, and interpretation of results are my own.
