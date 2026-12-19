@@ -1,33 +1,3 @@
-"""
-Tri eksperimenta, svi sa modelom boosting i populacijom ACS CA 2019:
-
-A. double_dip: model se trenira na samim uzorkovanim jedinicama
-     pretrained  model iz 2018 (isto kao 'uniform' u main.csv)
-     in_sample   boosting treniran na uzorku, predviđanja za sve, bez cross-fitting-a
-     crossfit    2-fold cross-fitting: uzorak se deli na dva dela, svaki deo dobija
-                 predviđanja modela treniranog na DRUGOM delu; neuzorkovane jedinice
-                 dobijaju prosek oba modela
-   Ovde se model trenira u svakom ponavljanju, pa je sporo: manje n i manje ponavljanja.
-
-B. bad_f: beskorisan model f: predviđanja boosting-a izmešana preko populacije
-     sample_mean, uniform (dobar f), uniform_bad_f (izmešan f)
-   Ocena koristi λ = 1 (bez PPI++), pa loš f može dati ŠIRI interval od proseka uzorka.
-
-C. bad_u: û se pokvari POSLE podešavanja: τ i c su izabrani na 2018 sa dobrim û
-                  (results/sampling_params.csv), a na 2019 se koristi izmešan û
-     uniform, active, robust (dobar û, kao u main.csv), active_bad_u, robust_bad_u
-     robust_c10, robust_bad_u_c10: isto, ali sa velikim c = 10 (jako nepoverenje u û)
-   Napomena: r se bira samo iz û na 2019 (bez Y), a mešanje ne menja raspodelu û,
-   pa r ostaje isto; robust štiti samo onoliko koliko je c već veliko.
-
-Svi metodi dele iste slučajne brojeve kao simulacija u 03_results_of_simulation.ipynb: U = default_rng([SEED, n, trial]),
-ξ = U < π. Zato su redovi pretrained / uniform / active / robust identični onima u main.csv
-(provera u notebook-u).
-
-Pokretanje iz korena repozitorijuma (posle python -m src.models i simulacije u 03_results_of_simulation.ipynb):
-    python -m src.hurts            # A: 200 ponavljanja, B i C: 1000
-    python -m src.hurts 20         # brza proba: A sa 20 ponavljanja -> hurts_small.csv
-"""
 import pickle
 import sys
 import time
@@ -175,35 +145,3 @@ def run_bad_models(y, yhat, u_hat, params, n_values, n_trials):
 
     return rows, pd.DataFrame(used)
 
-
-if __name__ == "__main__":
-    refit_trials = int(sys.argv[1]) if len(sys.argv) > 1 else REFIT_TRIALS
-    small = refit_trials != REFIT_TRIALS
-    suffix = "_small" if small else ""
-    n_trials = 100 if small else N_TRIALS
-    RESULTS_DIR.mkdir(exist_ok=True)
-
-    inp = load_inputs()
-    print(f"populacija N = {len(inp['y'])}, θ* = {inp['y'].mean():,.0f}")
-
-    print("\nB i C: izmešan f i izmešan û")
-    start = time.time()
-    rows_bad, used = run_bad_models(inp["y"], inp["yhat"], inp["u_hat"], inp["params"], N_VALUES, n_trials)
-    print(f"  gotovo za {time.time() - start:.0f} s")
-
-    print("\nA: treniranje na uzorku (sporo)")
-    rows_dip = run_double_dip(inp["y"], inp["X"], inp["yhat"], inp["xgb_params"], REFIT_N_VALUES, refit_trials)
-
-    results = pd.DataFrame(rows_dip + rows_bad)
-    results.to_csv(RESULTS_DIR / f"hurts{suffix}.csv", index=False)
-    used.to_csv(RESULTS_DIR / f"hurts_params{suffix}.csv", index=False)
-
-    # brza provera
-    summary = (results.groupby(["experiment", "method", "n"])
-                      .agg(width=("width", "mean"), coverage=("covered", "mean"))
-                      .reset_index())
-    pd.set_option("display.width", 120)
-    for exp, d in summary.groupby("experiment"):
-        print(f"\n{exp}: prosečna širina / pokrivenost")
-        print(d.pivot(index="method", columns="n", values="width").round(0))
-        print(d.pivot(index="method", columns="n", values="coverage").round(3))
