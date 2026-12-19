@@ -66,4 +66,4 @@ Three exploratory experiments with the boosting model (`src/hurts.py`, `figures/
 ## Use of AI tools
 
 I used Claude (Anthropic) as a coding assistant during this project, mainly for debugging, and git/repository setup.
-The research question, statistical methodology, choice of models, and interpretation of results are my own.
+The statistical methodology, choice of models, and interpretation of results are my own.
