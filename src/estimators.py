@@ -1,5 +1,5 @@
 """"
-    Svaka ocena uzima obične nizove preko cele populacije (dužine N):
+    Svaka ocena preko populacije (dužine N):
     y   prihod (samo se čita gde xi == 1)
     xi  1 ako je jedinica uzorkovana, inače 0
     pi  verovatnoća uključivanja svake jedinice
@@ -56,8 +56,36 @@ def ml_assisted(yhat, y, xi, pi):
     se = increments.std(ddof=1) / np.sqrt(N)
     return est, est - Z * se, est + Z * se
 
+# Klasične ocene sa nejednakim verovatnoćama (bez modela f)
 
-# ---------------------------------------------------------------------------
+def design_se(e_lab, pi_lab, N):
+    """Horvitz-Thompson ocena standardne greške za (1/N) Σ_s e_i / π_i pri Poason uzorku:
+    Var = (1/N²) Σ_U e²(1 - π)/π, ocenjeno sa (1/N²) Σ_s e²(1 - π)/π².
+    Populacija je fiksna; slučajan je samo izbor uzorka (dizajn)."""
+    return np.sqrt(np.sum(e_lab ** 2 * (1 - pi_lab) / pi_lab ** 2)) / N
+
+
+def horvitz_thompson(y, xi, pi):
+    """θ̂ = (1/N) Σ_s y / π. Nepristrasna, ali pri Poisson uzorku slučajna veličina
+    uzorka ulazi u varijansu: greška sadrži y², a ne (y - θ)²."""
+    lab = xi == 1
+    N = len(y)
+    est = np.sum(y[lab] / pi[lab]) / N
+    se = design_se(y[lab], pi[lab], N)
+    return est, est - Z * se, est + Z * se
+
+
+def hajek(y, xi, pi):
+    """θ̂ = Σ_s (y / π) / Σ_s (1 / π): HT podeljen ocenjenom veličinom populacije.
+    Varijansa linearizacijom: HT greška za (y - θ̂), sa N̂ = Σ_s 1/π.
+    Pri uniformnom π ovo je prosek uzorka, sa faktorom (1 - n/N)."""
+    lab = xi == 1
+    w = 1 / pi[lab]
+    N_hat = w.sum()
+    est = np.sum(w * y[lab]) / N_hat
+    se = design_se(y[lab] - est, pi[lab], N_hat)
+    return est, est - Z * se, est + Z * se
+
 # Verovatnoće uključivanja π za tri pravila: uniform, active, robust
 #
 # Redosled (jednom po n, pre petlje simulacije):
@@ -65,7 +93,6 @@ def ml_assisted(yhat, y, xi, pi):
 #   2019:  r = choose_r(u_hat, n, c),  pa  pi = make_pi(rule, n, N, u_hat, tau=τ, r=r)
 #
 # Budžet na 2018 se zadaje kao udeo n / N_2019 (veličina populacije se razlikuje).
-# ---------------------------------------------------------------------------
 
 def _cap_and_scale(w, n):
     w = np.asarray(w, dtype=float)
@@ -150,3 +177,12 @@ def choose_c(u_cal, e_cal, frac, c_grid=None, k=5, seed=0):
             pi = make_pi("robust", n_f, len(idx), u_cal[idx], r=r)
             scores[j] += design_variance(e_cal[idx], pi)
     return c_grid[int(np.argmin(scores))], scores
+
+
+def make_row(method, model, n, trial, result, xi, theta):
+    """Jedan red rezultata simulacije: ocena, 90% interval, pokrivenost, širina, broj označenih."""
+    est, lower, upper = result
+    return {"method": method, "model": model, "n": n, "trial": trial,
+            "estimate": est, "lower": lower, "upper": upper,
+            "covered": lower <= theta <= upper, "width": upper - lower,
+            "n_lab": int(xi.sum())}

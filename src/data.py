@@ -15,7 +15,9 @@ from folktables.acs import adult_filter
 
 DATA_DIR = Path(__file__).resolve().parent.parent / "data"
 
-FEATURES = ["AGEP", "COW", "SCHL", "MAR", "OCCP", "POBP", "WKHP", "SEX", "RAC1P"]
+# Features su: godine, tip zaposlenja, nivo obrazovanja, bračni status, zanimanje, mesto rođenja, radni sati nedeljno, pol i rasa.
+FEATURES = ["AGEP", "COW", "SCHL", "MAR", "OCCP", "WKHP", "SEX", "RAC1P"]
+# Target je: prihod (zarada) u dolarima.
 TARGET = "PINCP"
 
 

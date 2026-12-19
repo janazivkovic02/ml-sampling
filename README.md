@@ -25,7 +25,6 @@ ml-sampling/
 │   ├── models.py              
 │   ├── estimators.py           
 │   ├── robust_optimizer.py    
-│   ├── simulate.py            
 │   └── hurts.py               
 ├── 01_data_analysis.ipynb     
 ├── 02_results_of_modeling.ipynb    
