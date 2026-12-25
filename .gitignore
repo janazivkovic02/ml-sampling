@@ -10,4 +10,5 @@ results/
 
 models/
 
-figures/
+figures/*
+!figures/indiana.png
