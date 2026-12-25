@@ -1,32 +1,44 @@
-""""
-    Svaka ocena preko populacije (dužine N):
-    y   prihod (samo se čita gde xi == 1)
-    xi  1 ako je jedinica uzorkovana, inače 0
-    pi  verovatnoća uključivanja svake jedinice
-    i vraća procenu sa donjom i gornjom granicom 90% interval
+"""Ocene proseka populacije i pravila uzorkovanja.
+
+Ulazi svake ocene (nizovi dužine N, po jedna vrednost za svaku osobu u populaciji):
+    y     prihod (čita se samo gde je xi == 1)
+    xi    1 ako je osoba u uzorku, inače 0
+    pi    verovatnoća uključivanja osobe u uzorak
+    yhat  predviđanje f(X)
+Svaka ocena vraća (ocena, donja granica, gornja granica) 90% intervala.
+
+Populacija je konačna i cilj je njen prosek, pa sve standardne greške mere samo slučajnost
+izbora uzorka. Kada bi cela populacija bila u uzorku, standardna greška bi bila 0.
 """
 import numpy as np
 
 
-Z = 1.645  # 90% dvostranog intrvala normalne raspodele
+Z = 1.645  # kvantil normalne raspodele za dvostrani 90% interval
+
 
 def sample_mean(y, xi):
+    """Prosek uniformnog uzorka. Var = (1 - n_lab/N) * s² / n_lab."""
+    N = len(y)
     y_lab = y[xi == 1]
     n_lab = len(y_lab)
+
     est = y_lab.mean()
-    se = y_lab.std(ddof=1) / np.sqrt(n_lab)
+    se = np.sqrt((1 - n_lab / N) * y_lab.var(ddof=1) / n_lab)
     return est, est - Z * se, est + Z * se
 
 
 def ml_assisted(yhat, y, xi, pi):
+    """θ̂ = (1/N) Σ [f(X) + (Y - f(X)) * xi / pi].
+    Var = (1/N²) Σ_uzorak (Y - f(X))² (1 - pi) / pi².
+
+    Važi kada se svaka osoba bira nezavisno od ostalih, sa verovatnoćom pi."""
     N = len(y)
+    error = np.where(xi == 1, y - yhat, 0.0)   # greška modela, poznata samo u uzorku
 
-    y_lab = np.where(xi == 1, y, 0.0)
-    increments = yhat + (y_lab - yhat) * xi / pi
-
-    est = increments.mean()
-    se = increments.std(ddof=1) / np.sqrt(N)
+    est = np.mean(yhat + error / pi)
+    se = np.sqrt(np.sum(error ** 2 * (1 - pi) / pi ** 2)) / N
     return est, est - Z * se, est + Z * se
+
 
 # Verovatnoće uključivanja π za dva pravila: uniform, active
 #
@@ -135,12 +147,3 @@ def stratified_mean(y, xi, strata):
         var += W_h ** 2 * (1 - n_h / N_h) * y_lab.var(ddof=1) / n_h
     se = np.sqrt(var)
     return est, est - Z * se, est + Z * se
-
-
-def make_row(method, model, n, trial, result, xi, theta):
-    """Jedan red rezultata simulacije: ocena, 90% interval, pokrivenost, širina, broj označenih."""
-    est, lower, upper = result
-    return {"method": method, "model": model, "n": n, "trial": trial,
-            "estimate": est, "lower": lower, "upper": upper,
-            "covered": lower <= theta <= upper, "width": upper - lower,
-            "n_lab": int(xi.sum())}

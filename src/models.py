@@ -6,15 +6,13 @@ Ciljna promenljiva je PINCP u dolarima.
 Podela 2018 (jednom, fiksni seed):
     fit  60%  treniranje modela f (5-fold CV unutar ovog dela)
     u    20%  treniranje modela nesigurnosti û(x) na |Y - f(X)|
-    cal  20%  izbor tau i c; ni f ni û nisu videli ove redove
+    cal  20%  izbor tau; ni f ni û nisu videli ove redove
 
-Pokretanje iz korena repozitorijuma:
-    python -m src.models
+Treniranje se pokreće iz 02_training.ipynb, a fino podešavanje iz 04_transfer_indiana.ipynb.
 """
 import copy
 import pickle
 from pathlib import Path
-import sys
 
 import numpy as np
 import pandas as pd
@@ -31,11 +29,12 @@ from sklearn.model_selection import train_test_split
 from torch.optim import Adam
 from torch.utils.data import TensorDataset, DataLoader
 
-from src.data import DATA_DIR, load_year, TARGET
+from src.data import TARGET
 
 ROOT = Path(__file__).resolve().parent.parent
 MODELS_DIR = ROOT / "models"
 RESULTS_DIR = ROOT / "results"
+FIGURES_DIR = ROOT / "figures"
 
 MODEL_NAMES = ["linear", "rf", "boosting", "mlp"]
 SEED = 7
@@ -47,7 +46,7 @@ LOW_CARD = ["COW", "MAR", "SEX", "RAC1P"]
 # MLP
 MLP_HIDDEN_SIZES = [32, 64, 128]
 LEARNING_RATE = 0.001
-BATCH_SIZE = 256          
+BATCH_SIZE = 256
 N_EPOCHS = 100
 EARLY_STOPPING_PATIENCE = 5
 EPS = 1e-5
@@ -58,6 +57,7 @@ FT_BATCH_SIZE = 32
 FT_N_EPOCHS = 200
 
 MIN_STRATUM = 10  # minimum redova po strati za stratifikovanu podelu 2018
+
 
 def categories(df):
     # OCCP // 100 -> grupa zanimanja (~100 grupa)
