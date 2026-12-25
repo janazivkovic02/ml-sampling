@@ -7,7 +7,7 @@ Can a machine-learning model make a survey cheaper? This project estimates mean 
 1. **in the estimate**: predictions are averaged over the whole population, then corrected with the true incomes of the sampled people;
 2. **in the choice of the sample**: people whose income is hard to predict are sampled more often.
 
-The method is the batch version of *Active Statistical Inference* (Zrnic & Candès, 2024), where the inclusion probabilities are fixed before sampling. It is compared with classical methods in a simulation on US census data (ACS).
+The method is the batch version of [*Active Statistical Inference*](https://arxiv.org/abs/2403.03208) (Zrnic & Candès, 2024), where the inclusion probabilities are fixed before sampling. It is compared with classical methods in a simulation on US census data (ACS).
 
 **Main result:** in California, active sampling gives intervals about 7% narrower than Neyman allocation, the strongest classical method here, which saves 13–15% of the survey budget. In Indiana, with the same California model, the two are practically equal.
 
@@ -31,7 +31,7 @@ Four models are used for f: linear regression, random forest, gradient boosting 
 
 ## Data and split
 
-The data are ACS PUMS person records, downloaded with folktables. They include people older than 16 with income above $100 and positive working hours. The features are age, type of employment, education, marital status, occupation, weekly hours, sex and race.
+The data are [ACS PUMS](https://www.census.gov/programs-surveys/acs/microdata.html) person records, downloaded with [folktables](https://github.com/socialfoundations/folktables). They include people older than 16 with income above $100 and positive working hours. The features are age, type of employment, education, marital status, occupation, weekly hours, sex and race.
 
 | Data | People | Used for |
 | --- | --- | --- |
@@ -75,7 +75,7 @@ Each setting was repeated 1,000 times, with n from 250 to 5,000 in California an
 ## How to run
 
 ```bash
-git clone https://github.com/janazivkovic02/ml-sampling.git
+git clone https://github.com/janazivkovic02/ml-sampling
 cd ml-sampling
 pip install -r requirements.txt
 jupyter notebook
@@ -103,8 +103,8 @@ The notebooks and code comments are in Serbian.
 
 ## References
 
-- Zrnic, T. & Candès, E. J. (2024). *Active Statistical Inference*. ICML 2024.
-- Angelopoulos, A. N., Bates, S., Fannjiang, C., Jordan, M. I. & Zrnic, T. (2023). *Prediction-powered inference*. Science, 382, 669–674.
+- Zrnic, T. & Candès, E. J. (2024). [*Active Statistical Inference*](https://arxiv.org/abs/2403.03208). ICML 2024.
+- Angelopoulos, A. N., Bates, S., Fannjiang, C., Jordan, M. I. & Zrnic, T. (2023). [*Prediction-powered inference*](https://arxiv.org/abs/2301.09633). Science, 382, 669–674.
 
 ## Use of AI tools
 
