@@ -1,6 +1,6 @@
 # ML-assisted sampling
  
-This project looks at how a machine-learning model can help when we collect a survey sample to estimate a parameter. The parameter is defined by an M-estimation problem: we predict Y from X, and we want to estimate a parameter of Y, here the mean annual income. The main idea comes from *Active Statistical Inference* (Zrnic & Candès, 2024). A predictive model f tells us which units are most worth sampling, and its predictions are then used in the estimate. Its robust extension, *Robust Sampling for Active Statistical Inference* (Li, Zrnic & Candès, 2025, [code](https://github.com/lphLeo/Robust-Active-Statistical-Inference)), is the version applied here. *Prediction-powered inference* (Angelopoulos et al., 2023) is the general motivation for using ML predictions in statistical inference.
+This project looks at how a machine-learning model can help when we collect a survey sample to estimate a parameter. The parameter is defined by an M-estimation problem: we predict Y from X, and we want to estimate a parameter of Y, here the mean annual income. The main idea comes from *Active Statistical Inference* (Zrnic & Candès, 2024). A predictive model f tells us which units are most worth sampling, and its predictions are then used in the estimate. The batch version of the method, where the inclusion probabilities are fixed before sampling, is applied here. *Prediction-powered inference* (Angelopoulos et al., 2023) is the general motivation for using ML predictions in statistical inference.
  
 The project implements a simulation on the ACS census data (folktables) that compares how the methods below behave.
  
@@ -8,9 +8,9 @@ The project implements a simulation on the ACS census data (folktables) that com
  
 | Group | Method |
 | --- | --- |
-| Classical statistics | linear model with uniform sampling (main baseline); sample mean; Hájek estimator (weighted by 1/π, no model predictions) |
-| Classical stratified sampling | proportional allocation; Neyman allocation (10 strata based on the linear model's predictions) |
-| Model-guided sampling | active sampling (batch); robust active sampling |
+| Classical statistics | linear model with uniform sampling (main baseline); sample mean |
+| Classical stratified sampling | Neyman allocation (10 strata based on the linear model's predictions) |
+| Model-guided sampling | active sampling (batch) |
  
 Populations: ACS California 2019 (main simulation) and ACS Indiana 2019 (to test the models in a different state). Models are trained on ACS California 2018 only.
  
@@ -23,8 +23,7 @@ ml-sampling/
 ├── src/
 │   ├── data.py                 
 │   ├── models.py              
-│   ├── estimators.py           
-│   └── robust_optimizer.py             
+│   └── estimators.py           
 ├── 01_data_analysis.ipynb     
 ├── 02_training.ipynb    
 └── 03_simulation.ipynb             
@@ -57,11 +56,11 @@ The methods differ in where they use the auxiliary information X: in the estimat
 
 ### California
 
-The main classical baseline is a linear model with uniform sampling, because it uses the same features and the same training data as boosting. With the gradient-boosting model, the ML-assisted estimator under uniform sampling gave intervals about 5% narrower than the linear baseline. That corresponds to roughly 10% of the survey budget saved relative to the linear baseline and about 38% relative to the plain sample mean. Active sampling was slightly narrower than robust sampling throughout (by about one percentage point), which reflects the small price of robustness when the error model is informative.
+The main classical baseline is a linear model with uniform sampling, because it uses the same features and the same training data as boosting. With the gradient-boosting model, the ML-assisted estimator under uniform sampling gave intervals about 5% narrower than the linear baseline. That corresponds to roughly 10% of the survey budget saved relative to the linear baseline and about 38% relative to the plain sample mean.
 
 The width reduction from predictions followed theory closely: for all four predictors, the ratio of uniform to sample-mean width matched √(1 − R²) to three decimals. Random forest, boosting and the MLP performed almost identically, while the linear model lagged behind.
 
-Neyman allocation is the strongest classical competitor. It uses ten strata based on the linear model's predictions, with the income spread in each stratum taken from 2018 data, and it clearly beats boosting with uniform sampling. Compared with Neyman allocation, active sampling with boosting saves 7–14% of the budget and robust sampling 5–12%, much less than the third saved relative to uniform sampling. The saving shrinks as n grows, partly because the stratified standard error includes a finite population correction and the ML-assisted one does not. With the linear model, active sampling is no better than Neyman allocation. 
+Neyman allocation is the strongest classical competitor. It uses ten strata based on the linear model's predictions, with the income spread in each stratum taken from 2018 data, and it clearly beats boosting with uniform sampling. Compared with Neyman allocation, active sampling with boosting saves 7–14% of the budget, much less than the third saved relative to uniform sampling. The saving shrinks as n grows, partly because the stratified standard error includes a finite population correction and the ML-assisted one does not. With the linear model, active sampling is no better than Neyman allocation. 
 
 ### Indiana: models from another state
 

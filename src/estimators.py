@@ -7,8 +7,6 @@
 """
 import numpy as np
 
-from src.robust_optimizer import MinMaxOptimizer_l2
- 
 
 Z = 1.645  # 90% dvostranog intrvala normalne raspodele
 
@@ -30,31 +28,11 @@ def ml_assisted(yhat, y, xi, pi):
     se = increments.std(ddof=1) / np.sqrt(N)
     return est, est - Z * se, est + Z * se
 
-# Klasična ocena sa nejednakim verovatnoćama (bez modela f): Hájek
-
-def design_se(e_lab, pi_lab, N):
-    """Ocena standardne greške za (1/N) Σ_s e_i / π_i pri Poason uzorku:
-    Var = (1/N²) Σ_U e²(1 - π)/π, ocenjeno sa (1/N²) Σ_s e²(1 - π)/π².
-    Populacija je fiksna; slučajan je samo izbor uzorka (dizajn)."""
-    return np.sqrt(np.sum(e_lab ** 2 * (1 - pi_lab) / pi_lab ** 2)) / N
-
-
-def hajek(y, xi, pi):
-    """θ̂ = Σ_s (y / π) / Σ_s (1 / π): ponderisani prosek uzorka sa težinama 1/π.
-    Varijansa linearizacijom: design_se za (y - θ̂), sa N̂ = Σ_s 1/π.
-    Pri uniformnom π ovo je prosek uzorka, sa faktorom (1 - n/N)."""
-    lab = xi == 1
-    w = 1 / pi[lab]
-    N_hat = w.sum()
-    est = np.sum(w * y[lab]) / N_hat
-    se = design_se(y[lab] - est, pi[lab], N_hat)
-    return est, est - Z * se, est + Z * se
-
-# Verovatnoće uključivanja π za tri pravila: uniform, active, robust
+# Verovatnoće uključivanja π za dva pravila: uniform, active
 #
 # Redosled (jednom po n, pre petlje simulacije):
-#   2018 (jedinice na kojima f i û NISU trenirani):  τ = choose_tau(...),  c = choose_c(...)
-#   2019:  r = choose_r(u_hat, n, c),  pa  pi = make_pi(rule, n, N, u_hat, tau=τ, r=r)
+#   2018 (jedinice na kojima f i û NISU trenirani):  τ = choose_tau(...)
+#   2019:  pi = make_pi(rule, n, N, u_hat, tau=τ)
 #
 # Budžet na 2018 se zadaje kao udeo n / N_2019 (veličina populacije se razlikuje).
 
@@ -84,7 +62,7 @@ def _prep_u(u_hat, u_floor=0.01):
     return np.maximum(u, u_floor)
 
 
-def make_pi(rule, n, N, u_hat=None, tau=None, r=None):
+def make_pi(rule, n, N, u_hat=None, tau=None):
     if rule == "uniform":
         return np.full(N, n / N)
 
@@ -95,10 +73,6 @@ def make_pi(rule, n, N, u_hat=None, tau=None, r=None):
         if tau is None:
             raise ValueError("active: potreban je tau")
         return _cap_and_scale((1 - tau) * u + tau, n)
-    if rule == "robust":
-        if r is None:
-            raise ValueError("robust: potreban je r")
-        return _cap_and_scale(u ** (1 - r), n)
     raise ValueError(f"nepoznato pravilo: {rule}")
 
 
@@ -107,54 +81,24 @@ def design_variance(e, pi):
     return np.sum(e ** 2 * (1 - pi) / pi)
 
 
-def choose_r(u_hat, n, c):
-    u = _prep_u(u_hat)
-    N = len(u)
-    pi_active = _cap_and_scale(u, n)
-
-    opt = MinMaxOptimizer_l2(
-        u, pi_active, n, N, c * np.sqrt(N)
-    )
-
-    _, r = opt.optimize()
-    return r
-
-
 def choose_tau(u_cal, e_cal, frac, taus=np.linspace(0, 1, 21)):
     n_cal = frac * len(u_cal)
     scores = [design_variance(e_cal, make_pi("active", n_cal, len(u_cal), u_cal, tau=t)) for t in taus]
     return taus[int(np.argmin(scores))]
 
 
-def choose_c(u_cal, e_cal, frac, c_grid=None, k=5, seed=0):
-    if c_grid is None:
-        c_grid = np.concatenate([[0.0], np.geomspace(0.01, 100, 21)])
-    u_cal = np.asarray(u_cal, dtype=float)
-    e_cal = np.asarray(e_cal, dtype=float)
-    folds = np.array_split(np.random.default_rng(seed).permutation(len(u_cal)), k)
-
-    scores = np.zeros(len(c_grid))
-    for j, c in enumerate(c_grid):
-        for idx in folds:
-            n_f = frac * len(idx)
-            r = choose_r(u_cal[idx], n_f, c)
-            pi = make_pi("robust", n_f, len(idx), u_cal[idx], r=r)
-            scores[j] += design_variance(e_cal[idx], pi)
-    return c_grid[int(np.argmin(scores))], scores
-
-
-# Klasično stratifikovano uzorkovanje: proportional i neyman
+# Klasično stratifikovano uzorkovanje: neyman
 #
 # strata je niz dužine N sa oznakama 0, 1, ..., H-1
 
-def allocate(N_h, n, S_h=None):
+def allocate(N_h, n, S_h):
     """Broj jedinica n_h po stratumu, sa sum(n_h) = n i 2 <= n_h <= N_h.
-    S_h = None: proporcionalno N_h;  inače Nejman: proporcionalno N_h * S_h."""
+    Nejmanova alokacija: n_h je proporcionalno N_h * S_h."""
     N_h = np.asarray(N_h)
     if N_h.min() < 2 or not 2 * len(N_h) <= n <= N_h.sum():
         raise ValueError("nije moguće: svaki stratum mora imati 2 <= n_h <= N_h, uz sum(n_h) = n")
 
-    weights = N_h if S_h is None else N_h * np.asarray(S_h)
+    weights = N_h * np.asarray(S_h)
     ideal = n * weights / weights.sum()
     n_h = np.clip(np.floor(ideal).astype(int), 2, N_h)
 
