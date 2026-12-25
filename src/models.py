@@ -70,7 +70,7 @@ def feature_matrix(df, columns=None):
     dummies = pd.get_dummies(categories(df), drop_first=True)
     X = pd.concat([df[NUMERIC], dummies], axis=1).astype(float)
 
-    # za fit/u/cal i 2019 koristim kolone napravljene na celoj 2018
+    # za fit/u/cal i 2019 koristim kolone napravljene na delu fit iz 2018
     if columns is not None:
         X = X.reindex(columns=columns, fill_value=0.0)
     return X

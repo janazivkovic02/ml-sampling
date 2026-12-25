@@ -1,5 +1,7 @@
 # ML-assisted sampling
 
+Author: Jana Živković
+
 Can a machine-learning model make a survey cheaper? This project estimates mean annual income from a small sample of people. A model f(X) predicts each person's income from their characteristics X, and the predictions are used in two places:
 
 1. **in the estimate**: predictions are averaged over the whole population, then corrected with the true incomes of the sampled people;
@@ -73,13 +75,13 @@ Each setting was repeated 1,000 times, with n from 250 to 5,000 in California an
 ## How to run
 
 ```bash
-git clone <repo-url>
+git clone https://github.com/janazivkovic02/ml-sampling.git
 cd ml-sampling
 pip install -r requirements.txt
 jupyter notebook
 ```
 
-Run the notebooks in order, because each one uses files saved by the earlier ones. The data are downloaded on the first run (about 100 MB per year) and saved in `data/`. Data, trained models and results are not in the repository; the notebooks create them.
+Run the notebooks in order, because each one uses files saved by the earlier ones. The data are downloaded on the first run (about 100 MB per year) and saved in `data/`. The trained models are in the repository, in `models/`; running `02_training.ipynb` trains them again and overwrites them. Data and results are not in the repository; the notebooks create them.
 
 ```
 ml-sampling/
@@ -92,6 +94,7 @@ ml-sampling/
 │   ├── models.py               2018 split, training, prediction
 │   ├── estimators.py           estimates, intervals, sampling rules
 │   └── simulation.py           simulation shared by notebooks 03 and 04
+├── models/                     trained models and the 2018 split
 ├── figures/indiana.png         plot shown above
 └── requirements.txt
 ```
