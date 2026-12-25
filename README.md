@@ -9,9 +9,10 @@ The project implements a simulation on the ACS census data (folktables) that com
 | Group | Method |
 | --- | --- |
 | Classical statistics | linear model with uniform sampling (main baseline); sample mean; Hájek estimator (weighted by 1/π, no model predictions) |
+| Classical stratified sampling | proportional allocation; Neyman allocation (10 strata based on the linear model's predictions) |
 | Model-guided sampling | active sampling (batch); robust active sampling |
  
-Population: ACS California 2019. Models are trained on ACS California 2018.
+Populations: ACS California 2019 (main simulation) and ACS Indiana 2019 (to test the models in a different state). Models are trained on ACS California 2018 only.
  
 ## Project structure
  
@@ -25,12 +26,8 @@ ml-sampling/
 │   ├── estimators.py           
 │   └── robust_optimizer.py             
 ├── 01_data_analysis.ipynb     
-├── 02_results_of_modeling.ipynb    
-├── 03_results_of_simulation.ipynb
-├── data/                   
-├── models/                    
-├── results/                   
-└── figures/                 
+├── 02_training.ipynb    
+└── 03_simulation.ipynb             
 ```
 
 ## Setup
@@ -43,19 +40,20 @@ pip install -r requirements.txt
  
 ## Data
  
-The ACS PUMS files for California 2018 and 2019 are downloaded with folktables and saved in `data/`, which is gitignored:
+The ACS PUMS files for California 2018 and 2019 and Indiana 2019 are downloaded with folktables and saved in `data/`, which is gitignored:
  
 ```python
 from src.data import load_year
 load_year(2018)
 load_year(2019)
+load_year(2019, state="IN")
 ```
  
 The first run downloads about 100 MB per year. Later runs read the copy saved in `data/`.
 
 ## Conclusion of simulation study
 
-The methods differ in where they use the auxiliary information X: in the estimate, in the choice of the sample, or in both. The table shows the share of the survey budget each method saves relative to the plain sample mean, i.e. how many fewer people it needs for an interval of the same width (average over n; higher is better). Each setting has 1,000 trials. California uses n = 250 to 5,000 and Indiana n = 250 to 2,000.
+The methods differ in where they use the auxiliary information X: in the estimate, in the choice of the sample, or in both. Budget saved means how many fewer people a method needs, in percent, to get an interval of the same width as the method it is compared with. Each setting has 1,000 trials. California uses n = 250 to 5,000 and Indiana n = 250 to 2,000.
 
 ### California
 
@@ -77,4 +75,4 @@ The ML-assisted methods remained valid in both populations. Their advantage over
 
 ## Use of AI tools
 
-I used Claude (Anthropic) as a coding assistant during this project, mainly for debugging, and git/repository setup.
+I used Claude (Anthropic) as a coding assistant during this project: for debugging, git/repository setup and drafting parts of the text.
