@@ -78,4 +78,3 @@ The ML-assisted methods remained valid in both populations. Their advantage over
 ## Use of AI tools
 
 I used Claude (Anthropic) as a coding assistant during this project, mainly for debugging, and git/repository setup.
-The statistical methodology, choice of models, and interpretation of results are my own.
