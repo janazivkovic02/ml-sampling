@@ -8,8 +8,7 @@ The project implements a simulation on the ACS census data (folktables) that com
  
 | Group | Method |
 | --- | --- |
-| Classical statistics | sample mean; GREG (difference / regression estimator) |
-| Prediction-powered | PPI; PPI++ |
+| Classical statistics | linear model with uniform sampling (main baseline); sample mean; Hájek estimator (weighted by 1/π, no model predictions) |
 | Model-guided sampling | active sampling (batch); robust active sampling |
  
 Population: ACS California 2019. Models are trained on ACS California 2018.
@@ -24,8 +23,7 @@ ml-sampling/
 │   ├── data.py                 
 │   ├── models.py              
 │   ├── estimators.py           
-│   ├── robust_optimizer.py    
-│   └── hurts.py               
+│   └── robust_optimizer.py             
 ├── 01_data_analysis.ipynb     
 ├── 02_results_of_modeling.ipynb    
 ├── 03_results_of_simulation.ipynb
@@ -55,13 +53,27 @@ load_year(2019)
  
 The first run downloads about 100 MB per year. Later runs read the copy saved in `data/`.
 
-## Conclustion of simulation study
+## Conclusion of simulation study
 
-Across 1,000 trials per setting on the 2019 California ACS population, the ML-assisted estimators produced consistently narrower 90% confidence intervals than the classical estimators, while empirical coverage stayed close to the nominal level (0.876–0.926 across all settings). With the gradient-boosting model, the ML-assisted estimator under uniform sampling gave intervals about 10% narrower than GREG. That corresponds to roughly 20% of the survey budget saved relative to GREG and about 38% relative to the plain sample mean. Model-guided sampling added a further and larger gain: active and robust active sampling were 18–20% narrower than uniform sampling at every budget. They saved about a third of the sample relative to uniform sampling, roughly half relative to GREG and about 60% relative to the sample mean. Active sampling was slightly narrower than robust sampling throughout (by about one percentage point), which reflects the small price of robustness when the error model is informative.
+The methods differ in where they use the auxiliary information X: in the estimate, in the choice of the sample, or in both. The table shows the share of the survey budget each method saves relative to the plain sample mean, i.e. how many fewer people it needs for an interval of the same width (average over n; higher is better). Each setting has 1,000 trials. California uses n = 250 to 5,000 and Indiana n = 250 to 2,000.
 
-The width reduction from predictions followed theory closely: for all four predictors, the ratio of uniform to sample-mean width matched √(1 − R²) to three decimals. Random forest, boosting and the MLP performed almost identically, while the linear model lagged behind. The additional gain from active sampling varied little across predictors (about 18–19%) and tracked the error model's quality more than the predictor's R². Coverage was slightly below 0.90 at the smallest budget and approached the nominal level as n grew, consistent with the asymptotic theory.
+### California
 
-Three exploratory experiments with the boosting model (`src/hurts.py`, `figures/hurts.png`) show where the gains above can break down. First, training the model on the sampled units themselves and reusing them in the estimate destroyed validity: coverage fell to 0.10, 0.31 and 0.66 at n = 250, 1000 and 5000 (200 trials). Two-fold cross-fitting restored it to about 0.90. Second, with shuffled, useless predictions the intervals stayed valid but were wider than the plain sample mean, because the estimator uses λ = 1 and has no guard against a bad model. Third, when û was shuffled after τ and c had been tuned, active and robust sampling were both 20–30% wider than uniform sampling. Only a much larger robustness constant (c = 10) kept robust sampling at the uniform width, at the cost of almost all its gain when û is good.
+The main classical baseline is a linear model with uniform sampling, because it uses the same features and the same training data as boosting. With the gradient-boosting model, the ML-assisted estimator under uniform sampling gave intervals about 5% narrower than the linear baseline. That corresponds to roughly 10% of the survey budget saved relative to the linear baseline and about 38% relative to the plain sample mean. Active sampling was slightly narrower than robust sampling throughout (by about one percentage point), which reflects the small price of robustness when the error model is informative.
+
+The width reduction from predictions followed theory closely: for all four predictors, the ratio of uniform to sample-mean width matched √(1 − R²) to three decimals. Random forest, boosting and the MLP performed almost identically, while the linear model lagged behind.
+
+Neyman allocation is the strongest classical competitor. It uses ten strata based on the linear model's predictions, with the income spread in each stratum taken from 2018 data, and it clearly beats boosting with uniform sampling. Compared with Neyman allocation, active sampling with boosting saves 7–14% of the budget and robust sampling 5–12%, much less than the third saved relative to uniform sampling. The saving shrinks as n grows, partly because the stratified standard error includes a finite population correction and the ML-assisted one does not. With the linear model, active sampling is no better than Neyman allocation. 
+
+### Indiana: models from another state
+
+The California models were applied to Indiana (ACS 2019) without retraining, and Indiana incomes were not used for tuning. The models overestimate income there by about $11,000–14,000 on average, and the R² of boosting falls from 0.38 to 0.28. The ML-assisted estimates nevertheless stay nearly unbiased, with coverage of 0.88–0.93, because the labelled sample corrects the model's error.
+
+The cost is precision. Active sampling with boosting is still about 18% narrower than uniform sampling, but it no longer beats Neyman allocation, whose intervals are 1–5% narrower. Part of that gap again comes from the finite population correction, so the two are roughly equal in Indiana.
+
+### Summary
+
+The ML-assisted methods remained valid in both populations. Their advantage over a good classical design was modest in California and disappeared in Indiana, where the model was less accurate.
 
 ## Use of AI tools
 

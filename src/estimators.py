@@ -5,24 +5,12 @@
     pi  verovatnoća uključivanja svake jedinice
     i vraća procenu sa donjom i gornjom granicom 90% interval
 """
-from sklearn.linear_model import LinearRegression
 import numpy as np
-import pandas as pd
 
 from src.robust_optimizer import MinMaxOptimizer_l2
  
 
 Z = 1.645  # 90% dvostranog intrvala normalne raspodele
-
-NUMERIC = ["AGEP", "WKHP", "SCHL"]
-LOW_CARD = ["COW", "MAR", "SEX", "RAC1P"] 
-
-def design_matrix(df):
-    dummies = pd.get_dummies(df[LOW_CARD].astype(str), drop_first=True)
-    X = pd.concat([df[NUMERIC], dummies], axis=1).astype(float)
-    X.insert(0, "intercept", 1.0)
-    return X.to_numpy()
-
 
 def sample_mean(y, xi):
     y_lab = y[xi == 1]
@@ -31,20 +19,6 @@ def sample_mean(y, xi):
     se = y_lab.std(ddof=1) / np.sqrt(n_lab)
     return est, est - Z * se, est + Z * se
 
-
-def greg(X, y, xi, pi):
-    lab = xi == 1
-    N = len(y)
-    n_lab = lab.sum()
-
-    model = LinearRegression().fit(X[lab], y[lab])
-    fit = model.predict(X)
-    resid = y[lab] - fit[lab]
-
-    est = fit.mean() + (resid / pi[lab]).sum() / N
-
-    se = resid.std(ddof=X.shape[1]) / np.sqrt(n_lab)
-    return est, est - Z * se, est + Z * se
 
 def ml_assisted(yhat, y, xi, pi):
     N = len(y)
@@ -56,28 +30,18 @@ def ml_assisted(yhat, y, xi, pi):
     se = increments.std(ddof=1) / np.sqrt(N)
     return est, est - Z * se, est + Z * se
 
-# Klasične ocene sa nejednakim verovatnoćama (bez modela f)
+# Klasična ocena sa nejednakim verovatnoćama (bez modela f): Hájek
 
 def design_se(e_lab, pi_lab, N):
-    """Horvitz-Thompson ocena standardne greške za (1/N) Σ_s e_i / π_i pri Poason uzorku:
+    """Ocena standardne greške za (1/N) Σ_s e_i / π_i pri Poason uzorku:
     Var = (1/N²) Σ_U e²(1 - π)/π, ocenjeno sa (1/N²) Σ_s e²(1 - π)/π².
     Populacija je fiksna; slučajan je samo izbor uzorka (dizajn)."""
     return np.sqrt(np.sum(e_lab ** 2 * (1 - pi_lab) / pi_lab ** 2)) / N
 
 
-def horvitz_thompson(y, xi, pi):
-    """θ̂ = (1/N) Σ_s y / π. Nepristrasna, ali pri Poisson uzorku slučajna veličina
-    uzorka ulazi u varijansu: greška sadrži y², a ne (y - θ)²."""
-    lab = xi == 1
-    N = len(y)
-    est = np.sum(y[lab] / pi[lab]) / N
-    se = design_se(y[lab], pi[lab], N)
-    return est, est - Z * se, est + Z * se
-
-
 def hajek(y, xi, pi):
-    """θ̂ = Σ_s (y / π) / Σ_s (1 / π): HT podeljen ocenjenom veličinom populacije.
-    Varijansa linearizacijom: HT greška za (y - θ̂), sa N̂ = Σ_s 1/π.
+    """θ̂ = Σ_s (y / π) / Σ_s (1 / π): ponderisani prosek uzorka sa težinama 1/π.
+    Varijansa linearizacijom: design_se za (y - θ̂), sa N̂ = Σ_s 1/π.
     Pri uniformnom π ovo je prosek uzorka, sa faktorom (1 - n/N)."""
     lab = xi == 1
     w = 1 / pi[lab]
@@ -177,6 +141,56 @@ def choose_c(u_cal, e_cal, frac, c_grid=None, k=5, seed=0):
             pi = make_pi("robust", n_f, len(idx), u_cal[idx], r=r)
             scores[j] += design_variance(e_cal[idx], pi)
     return c_grid[int(np.argmin(scores))], scores
+
+
+# Klasično stratifikovano uzorkovanje: proportional i neyman
+#
+# strata je niz dužine N sa oznakama 0, 1, ..., H-1
+
+def allocate(N_h, n, S_h=None):
+    """Broj jedinica n_h po stratumu, sa sum(n_h) = n i 2 <= n_h <= N_h.
+    S_h = None: proporcionalno N_h;  inače Nejman: proporcionalno N_h * S_h."""
+    N_h = np.asarray(N_h)
+    if N_h.min() < 2 or not 2 * len(N_h) <= n <= N_h.sum():
+        raise ValueError("nije moguće: svaki stratum mora imati 2 <= n_h <= N_h, uz sum(n_h) = n")
+
+    weights = N_h if S_h is None else N_h * np.asarray(S_h)
+    ideal = n * weights / weights.sum()
+    n_h = np.clip(np.floor(ideal).astype(int), 2, N_h)
+
+    # zaokruživanje: dodajem (ili oduzimam) po 1 tamo gde je odstupanje od ideal najveće
+    while n_h.sum() < n:
+        gap = np.where(n_h < N_h, ideal - n_h, -np.inf)
+        n_h[np.argmax(gap)] += 1
+    while n_h.sum() > n:
+        gap = np.where(n_h > 2, n_h - ideal, -np.inf)
+        n_h[np.argmax(gap)] -= 1
+    return n_h
+
+
+def stratified_sample(U, strata, n_h):
+    """Prost slučajan uzorak bez vraćanja u svakom stratumu: n_h jedinica sa najmanjim U."""
+    xi = np.zeros(len(U), dtype=int)
+    for h in range(len(n_h)):
+        idx = np.flatnonzero(strata == h)
+        smallest = np.argpartition(U[idx], n_h[h] - 1)[:n_h[h]]
+        xi[idx[smallest]] = 1
+    return xi
+
+
+def stratified_mean(y, xi, strata):
+    """θ̂ = Σ_h W_h * ȳ_h, W_h = N_h / N.
+    Var = Σ_h W_h² (1 - n_h/N_h) s_h² / n_h, gde je s_h² varijansa uzorka u stratumu."""
+    N = len(y)
+    est, var = 0.0, 0.0
+    for h, N_h in enumerate(np.bincount(strata)):
+        y_lab = y[(strata == h) & (xi == 1)]
+        n_h = len(y_lab)
+        W_h = N_h / N
+        est += W_h * y_lab.mean()
+        var += W_h ** 2 * (1 - n_h / N_h) * y_lab.var(ddof=1) / n_h
+    se = np.sqrt(var)
+    return est, est - Z * se, est + Z * se
 
 
 def make_row(method, model, n, trial, result, xi, theta):
