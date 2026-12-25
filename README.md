@@ -12,7 +12,7 @@ The project implements a simulation on the ACS census data (folktables) that com
 | Classical stratified sampling | Neyman allocation (10 strata based on the linear model's predictions) |
 | Model-guided sampling | active sampling (batch) |
  
-Populations: ACS California 2019 (main simulation) and ACS Indiana 2019 (to test the models in a different state). Models are trained on ACS California 2018 only.
+Populations: ACS California 2019 (main simulation) and ACS Indiana 2019 (to test the models in a different state). Models are trained on ACS California 2018 only, except for one additional MLP that is fine-tuned on 1,000 people from ACS Indiana 2018.
  
 ## Project structure
  
@@ -26,7 +26,8 @@ ml-sampling/
 │   └── estimators.py           
 ├── 01_data_analysis.ipynb     
 ├── 02_training.ipynb    
-└── 03_simulation.ipynb             
+├── 03_simulation.ipynb
+└── 04_transfer_indiana.ipynb             
 ```
 
 ## Setup
@@ -39,12 +40,13 @@ pip install -r requirements.txt
  
 ## Data
  
-The ACS PUMS files for California 2018 and 2019 and Indiana 2019 are downloaded with folktables and saved in `data/`, which is gitignored:
+The ACS PUMS files for California and Indiana, 2018 and 2019, are downloaded with folktables and saved in `data/`, which is gitignored:
  
 ```python
 from src.data import load_year
 load_year(2018)
 load_year(2019)
+load_year(2018, state="IN")
 load_year(2019, state="IN")
 ```
  
@@ -68,9 +70,23 @@ The California models were applied to Indiana (ACS 2019) without retraining, and
 
 The cost is precision. Active sampling with boosting is still about 18% narrower than uniform sampling, but it no longer beats Neyman allocation, whose intervals are 1–5% narrower. Part of that gap again comes from the finite population correction, so the two are roughly equal in Indiana.
 
+### Indiana: fine-tuning the California MLP
+
+As a transfer-learning test, training of the California MLP was continued on a random sample of 1,000 people from ACS Indiana 2018. The fine-tuned MLP was then compared with the unchanged one on Indiana 2019. The error model û and the sampling parameter τ were kept from California, so only the predictions f(X) differ.
+
+| Indiana 2019 | Unchanged MLP | Fine-tuned MLP |
+| --- | --- | --- |
+| R² | 0.315 | 0.363 |
+| R² after removing the mean error | 0.345 | 0.363 |
+| Mean residual (Y − f) | −$10,676 | +$1,732 |
+| Interval width, active sampling, n = 250 | 8,536 | 8,139 |
+| Interval width, active sampling, n = 2,000 | 3,160 | 3,047 |
+
+Fine-tuning removed most of the overestimation, but intervals became only 3–5% narrower, under both uniform and active sampling. The gain is small because the ML-assisted estimate already corrects a constant error in the model.
+
 ### Summary
 
-The ML-assisted methods remained valid in both populations. Their advantage over a good classical design was modest in California and disappeared in Indiana, where the model was less accurate.
+The ML-assisted methods remained valid in both populations. Their advantage over a good classical design was modest in California and disappeared in Indiana with the boosting model, which was less accurate there. Fine-tuning the MLP on a small Indiana sample recovered a small advantage for n up to 1,000, at the cost of 1,000 additional labels from 2018.
 
 ## Use of AI tools
 
