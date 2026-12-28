@@ -17,7 +17,7 @@ DATA_DIR = Path(__file__).resolve().parent.parent / "data"
 
 # Features su: godine, tip zaposlenja, nivo obrazovanja, bračni status, zanimanje, radni sati nedeljno, pol i rasa.
 FEATURES = ["AGEP", "COW", "SCHL", "MAR", "OCCP", "WKHP", "SEX", "RAC1P"]
-# Target je: prihod (ukupan lični prihod") u dolarima.
+# Target je: prihod (ukupan lični prihod) u dolarima.
 TARGET = "PINCP"
 
 
